@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>我们的小厨房 · Our Kitchen</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&family=Noto+Serif+SC:wght@400;600&display=swap" display="swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            cream: '#FFF8F0',
+            warm: '#F5E6D3',
+            peach: '#FFD4B8',
+            caramel: '#C4956A',
+            cocoa: '#8B5E3C',
+            rose: '#E8A598',
+            sage: '#A8C5A0',
+            honey: '#F4C96B',
+          },
+          fontFamily: {
+            display: ['"ZCOOL KuaiLe"', 'cursive'],
+            serif: ['"Noto Serif SC"', 'serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      background: linear-gradient(165deg, #FFF8F0 0%, #F5E6D3 45%, #FFE8D6 100%);
+      min-height: 100vh;
+    }
+    .paper-texture {
+      background-image:
+        radial-gradient(circle at 20% 80%, rgba(255, 212, 184, 0.25) 0%, transparent 50%),
+        radial-gradient(circle at 80% 20%, rgba(232, 165, 152, 0.15) 0%, transparent 40%);
+    }
+    .card-warm {
+      background: rgba(255, 252, 248, 0.92);
+      border: 1px solid rgba(196, 149, 106, 0.2);
+      box-shadow: 0 4px 24px rgba(139, 94, 60, 0.08), 0 1px 3px rgba(139, 94, 60, 0.06);
+    }
+    .menu-item:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(139, 94, 60, 0.12);
+    }
+    .fade-in {
+      animation: fadeIn 0.4s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .steam::before {
+      content: '☁';
+      position: absolute;
+      top: -8px;
+      right: 12px;
+      font-size: 14px;
+      opacity: 0.5;
+      animation: float 2s ease-in-out infinite;
+    }
+    @keyframes float {
+      0%, 100% { transform: translateY(0); opacity: 0.4; }
+      50% { transform: translateY(-6px); opacity: 0.7; }
+    }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-thumb { background: #C4956A; border-radius: 3px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    .ref-thumb { object-fit: cover; }
+    #imageModal.open { display: flex; }
+  </style>
+</head>
+<body class="paper-texture font-serif text-cocoa antialiased">
+  <!-- Header -->
+  <header class="text-center pt-10 pb-6 px-4">
+    <div class="inline-block mb-2 text-3xl">🍞🍳</div>
+    <h1 class="font-display text-4xl md:text-5xl text-cocoa tracking-wide">我们的小厨房</h1>
+    <p class="mt-2 text-caramel/80 text-sm md:text-base">深夜食堂 · 只为你俩营业</p>
+    <div class="mt-4 flex justify-center gap-2 flex-wrap">
+      <span id="todayBadge" class="px-3 py-1 rounded-full bg-peach/60 text-cocoa text-xs"></span>
+      <span class="px-3 py-1 rounded-full bg-sage/40 text-cocoa text-xs">💕 二人专属</span>
+      <span id="syncBadge" class="px-3 py-1 rounded-full bg-warm text-cocoa text-xs hidden">☁️ 同步中</span>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 pb-16 grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <!-- 我的点菜区 -->
+    <section class="card-warm rounded-3xl p-6 fade-in">
+      <div class="flex items-center gap-2 mb-4">
+        <span class="text-2xl">🧺</span>
+        <h2 class="font-display text-2xl text-cocoa">我的点菜区</h2>
+      </div>
+      <p class="text-sm text-caramel/70 mb-4">看中哪道，点一下「点菜」—— 今晚就拜托大厨啦</p>
+      <div id="menuList" class="space-y-3 max-h-[360px] overflow-y-auto pr-1 mb-5"></div>
+
+      <!-- 自定义点菜 -->
+      <div class="border-t border-caramel/15 pt-5">
+        <div class="flex items-center gap-2 mb-3">
+          <span class="text-xl">✏️</span>
+          <h3 class="font-display text-lg text-cocoa">想点什么？自己写</h3>
+        </div>
+        <p class="text-xs text-caramel/60 mb-3">菜单装不下的菜，写上名字、备注做法，还能贴参考图给大厨</p>
+        <form id="customOrderForm" class="space-y-3">
+          <div>
+            <label class="text-xs text-caramel block mb-1">菜名 <span class="text-rose">*</span></label>
+            <input
+              id="customName"
+              type="text"
+              maxlength="40"
+              placeholder="例如：番茄牛腩煲"
+              class="w-full px-4 py-2.5 rounded-xl bg-cream border border-caramel/25 text-cocoa placeholder:text-caramel/40 focus:outline-none focus:ring-2 focus:ring-peach/60"
+            />
+          </div>
+          <div>
+            <label class="text-xs text-caramel block mb-1">做法备注</label>
+            <textarea
+              id="customNotes"
+              rows="2"
+              maxlength="300"
+              placeholder="例如：少油少盐、牛排七分熟、虾要开背..."
+              class="w-full px-4 py-2.5 rounded-xl bg-cream border border-caramel/25 text-cocoa placeholder:text-caramel/40 focus:outline-none focus:ring-2 focus:ring-peach/60 resize-none"
+            ></textarea>
+          </div>
+          <div>
+            <label class="text-xs text-caramel block mb-1">参考图片（可选）</label>
+            <div class="flex flex-wrap items-center gap-3">
+              <label class="cursor-pointer px-4 py-2 rounded-full bg-warm hover:bg-peach/50 text-sm text-cocoa border border-caramel/20 transition">
+                📷 选择图片
+                <input id="customImage" type="file" accept="image/*" class="hidden" />
+              </label>
+              <button type="button" id="clearCustomImage" class="text-xs text-caramel/60 hover:text-rose hidden">移除图片</button>
+            </div>
+            <p class="text-xs text-caramel/50 mt-1">建议小于 1MB，方便保存在本机</p>
+            <div id="customImagePreview" class="mt-2 hidden">
+              <img id="customImagePreviewImg" src="" alt="预览" class="ref-thumb h-20 w-20 rounded-xl border border-caramel/20" />
+            </div>
+          </div>
+          <button
+            type="submit"
+            class="w-full py-2.5 rounded-full bg-gradient-to-r from-rose/80 to-peach text-cocoa font-display hover:opacity-90 transition shadow-sm"
+          >加入今日待做</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- 男朋友的主厨区 -->
+    <section class="card-warm rounded-3xl p-6 fade-in relative">
+      <div class="steam relative">
+        <div class="flex items-center gap-2 mb-4">
+          <span class="text-2xl">👨‍🍳</span>
+          <h2 class="font-display text-2xl text-cocoa">大厨工作区</h2>
+        </div>
+      </div>
+      <p class="text-sm text-caramel/70 mb-4">今日待做清单 · 做完记得点「已完成」哦</p>
+      <div id="todoList" class="space-y-2 min-h-[120px]"></div>
+      <p id="todoEmpty" class="text-center text-caramel/50 py-8 text-sm hidden">
+        今晚厨房很安静… 等一道点菜吧 🌙
+      </p>
+    </section>
+
+    <!-- AI 推荐区 -->
+    <section class="card-warm rounded-3xl p-6 fade-in lg:col-span-2 border-rose/30">
+      <div class="flex items-center gap-2 mb-3">
+        <span class="text-2xl">✨</span>
+        <h2 class="font-display text-2xl text-cocoa">小厨房 AI 贴士</h2>
+      </div>
+      <div id="healthAdvice" class="bg-gradient-to-r from-peach/40 to-rose/20 rounded-2xl p-4 mb-4 text-cocoa leading-relaxed"></div>
+      <p class="text-sm text-caramel mb-2">为你猜你可能会爱：</p>
+      <div id="aiRecommend" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+    </section>
+
+    <!-- 我的最爱 -->
+    <section class="card-warm rounded-3xl p-6 fade-in">
+      <div class="flex items-center gap-2 mb-4">
+        <span class="text-2xl">💖</span>
+        <h2 class="font-display text-2xl text-cocoa">我的最爱</h2>
+      </div>
+      <p class="text-sm text-caramel/70 mb-3">点得最多次的菜 —— 你的味蕾密码</p>
+      <div id="favoritesList" class="space-y-2"></div>
+      <p id="favoritesEmpty" class="text-center text-caramel/50 py-6 text-sm">还没有记录，多点几次就有啦</p>
+    </section>
+
+    <!-- 历史记录 -->
+    <section class="card-warm rounded-3xl p-6 fade-in">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2">
+          <span class="text-2xl">📖</span>
+          <h2 class="font-display text-2xl text-cocoa">美味回忆</h2>
+        </div>
+        <button id="clearHistoryBtn" class="text-xs text-caramel/60 hover:text-rose transition underline">清空历史</button>
+      </div>
+      <div id="historyList" class="space-y-2 max-h-[280px] overflow-y-auto"></div>
+      <p id="historyEmpty" class="text-center text-caramel/50 py-6 text-sm">大厨的第一道菜完成后会出现在这里</p>
+    </section>
+  </main>
+
+  <footer class="text-center pb-8 text-caramel/50 text-xs px-4">
+    <p id="footerSync">线上版会自动云端同步 · 你和男朋友打开同一链接即可看到同一份点单</p>
+  </footer>
+
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 px-5 py-3 rounded-full bg-cocoa text-cream text-sm opacity-0 pointer-events-none transition-all duration-300 z-50 shadow-lg"></div>
+
+  <div id="imageModal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-cocoa/60 p-4" role="dialog">
+    <button type="button" id="closeImageModal" class="absolute top-4 right-4 text-cream text-2xl hover:opacity-80" aria-label="关闭">×</button>
+    <img id="modalImage" src="" alt="参考图" class="max-w-full max-h-[85vh] rounded-2xl shadow-2xl" />
+  </div>
+
+  <script>
+    // ========== 菜单数据 ==========
+    const MENU = [
+      { id: 'braised-wings', name: '焖鸡中翅', emoji: '🍗', category: '家常菜', type: 'meat' },
+      { id: 'pan-steak', name: '煎牛排', emoji: '🥩', category: '西餐', type: 'meat' },
+      { id: 'beef-patty-egg', name: '牛肉饼煎蛋', emoji: '🍳', category: '主食', type: 'meat' },
+      { id: 'pepper-pork', name: '青椒炒肉', emoji: '🫑', category: '家常菜', type: 'meat' },
+      { id: 'cucumber-pork', name: '青瓜炒肉', emoji: '🥒', category: '家常菜', type: 'meat' },
+      { id: 'fried-shrimp', name: '炒虾', emoji: '🦐', category: '海鲜', type: 'meat' },
+      { id: 'potato-pork', name: '土豆丝炒肉', emoji: '🥔', category: '家常菜', type: 'meat' },
+      { id: 'shrimp-crab-porridge', name: '虾蟹粥', emoji: '🍲', category: '粥品', type: 'meat' },
+    ];
+
+    const STORAGE_KEY = 'ourKitchen_v2';
+    const MAX_IMAGE_BYTES = 900000;
+    const API_STATE = '/api/state';
+    const SYNC_POLL_MS = 4000;
+
+    let pendingCustomImage = null;
+    let syncAvailable = false;
+    let syncSaving = false;
+    let lastSyncedJson = '';
+
+    // ========== 状态管理 ==========
+    function defaultState() {
+      return { todo: [], history: [], orderCounts: {}, customDishes: {} };
+    }
+
+    function migrateState(data) {
+      const base = { ...defaultState(), ...data };
+      base.customDishes = base.customDishes || {};
+      base.todo = (base.todo || []).map((t, i) => {
+        if (t.entryId) return t;
+        return { ...t, entryId: `legacy-${t.dishId}-${t.orderedAt || i}` };
+      });
+      return base;
+    }
+
+    function loadStateLocal() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return migrateState(JSON.parse(raw));
+        const old = localStorage.getItem('ourKitchen_v1');
+        if (old) return migrateState(JSON.parse(old));
+      } catch (_) {}
+      return defaultState();
+    }
+
+    function isDeployedSite() {
+      return location.protocol === 'https:' || (location.protocol === 'http:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1');
+    }
+
+    function getApiUrl() {
+      if (location.hostname.includes('netlify.app')) {
+        return '/.netlify/functions/state';
+      }
+      return API_STATE;
+    }
+
+    async function fetchCloudState() {
+      const res = await fetch(getApiUrl(), { method: 'GET', cache: 'no-store' });
+      if (res.status === 503) return null;
+      if (!res.ok) throw new Error('fetch_failed');
+      return migrateState(await res.json());
+    }
+
+    async function pushCloudState(data) {
+      const res = await fetch(getApiUrl(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (res.status === 503) return false;
+      if (!res.ok) throw new Error('push_failed');
+      return true;
+    }
+
+    function updateSyncBadge() {
+      const badge = document.getElementById('syncBadge');
+      if (!isDeployedSite()) {
+        badge.classList.add('hidden');
+        return;
+      }
+      badge.classList.remove('hidden');
+      if (syncAvailable) {
+        badge.textContent = '☁️ 已同步';
+        badge.className = 'px-3 py-1 rounded-full bg-sage/50 text-cocoa text-xs';
+      } else {
+        badge.textContent = '⚠️ 仅本机（需配置云端）';
+        badge.className = 'px-3 py-1 rounded-full bg-peach/60 text-cocoa text-xs';
+      }
+    }
+
+    function saveStateLocal(data) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        lastSyncedJson = JSON.stringify(data);
+      } catch (e) {
+        showToast('保存失败，图片可能太大，请换小一点的图试试');
+        throw e;
+      }
+    }
+
+    async function saveState(data) {
+      saveStateLocal(data);
+      if (!syncAvailable || syncSaving) return;
+      syncSaving = true;
+      try {
+        const ok = await pushCloudState(data);
+        if (!ok) syncAvailable = false;
+        updateSyncBadge();
+      } catch (_) {
+        showToast('云端同步失败，已保存在本机');
+      } finally {
+        syncSaving = false;
+      }
+    }
+
+    let state = defaultState();
+
+    async function initApp() {
+      if (isDeployedSite()) {
+        try {
+          const cloud = await fetchCloudState();
+          if (cloud) {
+            state = cloud;
+            saveStateLocal(state);
+            syncAvailable = true;
+          } else {
+            state = loadStateLocal();
+            const pushed = await pushCloudState(state);
+            syncAvailable = pushed;
+          }
+        } catch (_) {
+          state = loadStateLocal();
+          syncAvailable = false;
+        }
+        updateSyncBadge();
+        if (syncAvailable) startSyncPoll();
+      } else {
+        state = loadStateLocal();
+        document.getElementById('footerSync').textContent =
+          '本地预览模式 · 部署到 Vercel/Netlify 后，两人可通过同一链接同步点单';
+      }
+      renderAll();
+    }
+
+    function startSyncPoll() {
+      setInterval(async () => {
+        if (!syncAvailable || syncSaving) return;
+        try {
+          const cloud = await fetchCloudState();
+          if (!cloud) return;
+          const json = JSON.stringify(cloud);
+          if (json !== lastSyncedJson) {
+            state = cloud;
+            saveStateLocal(state);
+            renderAll();
+          }
+        } catch (_) {}
+      }, SYNC_POLL_MS);
+    }
+
+    function getTodayStr() {
+      return new Date().toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0', 'translate-y-2');
+      el.classList.add('opacity-100');
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => {
+        el.classList.add('opacity-0');
+      }, 2200);
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function isCustomId(id) {
+      return String(id).startsWith('custom-');
+    }
+
+    function resolveFavoriteEntry(key) {
+      if (key.startsWith('name:')) {
+        const name = key.slice(5);
+        return { id: key, name, emoji: '✨', category: '自定义', isCustom: true };
+      }
+      return getDish(key);
+    }
+
+    function getDish(id) {
+      if (isCustomId(id)) {
+        const c = state.customDishes[id];
+        if (!c) return null;
+        return {
+          id,
+          name: c.name,
+          emoji: '✨',
+          category: '自定义',
+          type: c.type || 'meat',
+          notes: c.notes || '',
+          image: c.image || '',
+          isCustom: true,
+        };
+      }
+      return MENU.find((d) => d.id === id) || null;
+    }
+
+    function newEntryId() {
+      return `entry-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    }
+
+    function dishNotesBlock(dish, clickable = true) {
+      const parts = [];
+      if (dish.notes) {
+        parts.push(`<p class="text-xs text-caramel/80 mt-1 whitespace-pre-wrap">📝 ${escapeHtml(dish.notes)}</p>`);
+      }
+      if (dish.image) {
+        const click = clickable
+          ? `onclick="openImageModal(this.src)" class="cursor-pointer hover:ring-2 hover:ring-peach/60"`
+          : '';
+        parts.push(
+          `<img src="${dish.image}" alt="参考" ${click} class="ref-thumb h-14 w-14 rounded-lg border border-caramel/20 mt-2 object-cover" />`
+        );
+      }
+      return parts.join('');
+    }
+
+    function openImageModal(src) {
+      document.getElementById('modalImage').src = src;
+      document.getElementById('imageModal').classList.add('open');
+    }
+
+    function closeImageModal() {
+      document.getElementById('imageModal').classList.remove('open');
+      document.getElementById('modalImage').src = '';
+    }
+
+    // ========== 点菜 ==========
+    function orderDish(dishId) {
+      const dish = getDish(dishId);
+      if (!dish) return;
+      if (!isCustomId(dishId) && state.todo.some((t) => t.dishId === dishId)) {
+        showToast('这道菜已经在待做清单里啦～');
+        return;
+      }
+      state.todo.push({
+        entryId: newEntryId(),
+        dishId,
+        orderedAt: Date.now(),
+      });
+      saveStateLocal(state);
+      renderAll();
+      showToast(`已点「${dish.name}」· 大厨收到！`);
+      saveState(state);
+    }
+
+    function orderCustomDish(name, notes, image) {
+      const trimmed = name.trim();
+      if (!trimmed) {
+        showToast('请先写上菜名哦');
+        return;
+      }
+      const dishId = `custom-${Date.now()}`;
+      state.customDishes[dishId] = {
+        name: trimmed,
+        notes: (notes || '').trim(),
+        image: image || '',
+        type: 'meat',
+      };
+      state.todo.push({
+        entryId: newEntryId(),
+        dishId,
+        orderedAt: Date.now(),
+      });
+      saveStateLocal(state);
+      resetCustomForm();
+      renderAll();
+      showToast(`已点「${trimmed}」· 大厨收到！`);
+      saveState(state).catch(() => {
+        delete state.customDishes[dishId];
+        state.todo.pop();
+        saveStateLocal(state);
+        renderAll();
+      });
+    }
+
+    function resetCustomForm() {
+      document.getElementById('customOrderForm').reset();
+      pendingCustomImage = null;
+      document.getElementById('customImagePreview').classList.add('hidden');
+      document.getElementById('clearCustomImage').classList.add('hidden');
+    }
+
+    function readImageFile(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function compressImageIfNeeded(dataUrl) {
+      if (dataUrl.length * 0.75 < MAX_IMAGE_BYTES) return dataUrl;
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          let { width, height } = img;
+          const maxSide = 1200;
+          if (width > maxSide || height > maxSide) {
+            const ratio = Math.min(maxSide / width, maxSide / height);
+            width = Math.round(width * ratio);
+            height = Math.round(height * ratio);
+          }
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          let quality = 0.82;
+          let result = canvas.toDataURL('image/jpeg', quality);
+          while (result.length > MAX_IMAGE_BYTES && quality > 0.35) {
+            quality -= 0.1;
+            result = canvas.toDataURL('image/jpeg', quality);
+          }
+          resolve(result);
+        };
+        img.onerror = () => resolve(dataUrl);
+        img.src = dataUrl;
+      });
+    }
+
+    // ========== 完成 ==========
+    function completeDish(entryId) {
+      const idx = state.todo.findIndex((t) => t.entryId === entryId);
+      if (idx === -1) return;
+      const { dishId } = state.todo[idx];
+      const dish = getDish(dishId);
+      if (!dish) return;
+
+      state.todo.splice(idx, 1);
+      state.history.unshift({
+        entryId: newEntryId(),
+        dishId,
+        completedAt: Date.now(),
+      });
+      const countKey = dish.isCustom ? `name:${dish.name}` : dishId;
+      state.orderCounts[countKey] = (state.orderCounts[countKey] || 0) + 1;
+      saveStateLocal(state);
+      renderAll();
+      showToast(`「${dish.name}」完成！记入美味回忆 ✨`);
+      saveState(state);
+    }
+
+    // ========== AI 健康建议 ==========
+    const HEALTH_TEMPLATES = {
+      meatHeavy: [
+        '最近肉类超标哦～大厨眯着眼说：「再不来点青菜，锅都要抗议啦！」',
+        '肉食爱好者认证！不过小厨房提醒：绿叶菜也在排队等你宠幸呢 🥬',
+        '蛋白质拉满！下一顿要不要给肠胃放个假，来道清爽素菜？',
+      ],
+      vegHeavy: [
+        '蔬菜达人实锤！大厨点赞：「继续保持，偶尔加个肉肉更圆满～」',
+        '最近很养生嘛！小厨房悄悄说：适量蛋白质也是爱的表现哦 🍗',
+        '绿意盎然的一周！要不要奖励自己一道硬菜？',
+      ],
+      balanced: [
+        '荤素搭配很均衡！大厨满意地点头：「这就是深夜食堂的默契。」',
+        '饮食节奏刚刚好～继续保持这份小确幸吧 ☕',
+        '最近吃得又香又健康，小厨房给你颁个「最佳食客」徽章！',
+      ],
+      empty: [
+        '还没有点菜记录呢～今晚想吃什么？大厨的锅已经热好啦 🔥',
+        '美食之旅即将开始！随便点一道，让厨房热闹起来吧～',
+      ],
+    };
+
+    function analyzeDiet() {
+      const recent = state.history.slice(0, 20);
+      if (recent.length === 0) return { ratio: null, meat: 0, veg: 0 };
+
+      let meat = 0, veg = 0;
+      recent.forEach((h) => {
+        const d = getDish(h.dishId);
+        if (!d) return;
+        if (d.isCustom && !d.type) d.type = 'meat';
+        if (d.type === 'meat') meat++;
+        else veg++;
+      });
+      const total = meat + veg;
+      return { ratio: meat / total, meat, veg, total };
+    }
+
+    function getHealthAdvice() {
+      const diet = analyzeDiet();
+      if (diet.ratio === null) {
+        return pickRandom(HEALTH_TEMPLATES.empty);
+      }
+      if (diet.ratio > 0.6) return pickRandom(HEALTH_TEMPLATES.meatHeavy);
+      if (diet.ratio < 0.4) return pickRandom(HEALTH_TEMPLATES.vegHeavy);
+      return pickRandom(HEALTH_TEMPLATES.balanced);
+    }
+
+    function getAIRecommendations() {
+      const counts = state.orderCounts;
+      const sortedIds = Object.entries(counts)
+        .sort((a, b) => b[1] - a[1])
+        .map(([id]) => id);
+
+      const favTypes = new Set();
+      sortedIds.slice(0, 5).forEach((id) => {
+        const d = resolveFavoriteEntry(id) || getDish(id);
+        if (d) favTypes.add(d.type);
+      });
+
+      const diet = analyzeDiet();
+      const needVeg = diet.ratio !== null && diet.ratio > 0.55;
+      const needMeat = diet.ratio !== null && diet.ratio < 0.45;
+
+      const todoIds = new Set(state.todo.map((t) => t.dishId));
+      const candidates = MENU.filter((d) => !todoIds.has(d.id));
+
+      const score = (d) => {
+        let s = 0;
+        if (favTypes.has(d.type)) s += 3;
+        if (sortedIds.includes(d.id) || sortedIds.includes(`name:${d.name}`)) s += 5;
+        if (needVeg && d.type === 'veg') s += 4;
+        if (needMeat && d.type === 'meat') s += 4;
+        if (!counts[d.id]) s += 1;
+        s += Math.random() * 2;
+        return s;
+      };
+
+      const ranked = [...candidates].sort((a, b) => score(b) - score(a));
+      const picks = [];
+      for (const d of ranked) {
+        if (picks.length >= 2) break;
+        if (!picks.some((p) => p.id === d.id)) picks.push(d);
+      }
+      while (picks.length < 2 && MENU.length > picks.length) {
+        const fallback = MENU.find((d) => !picks.some((p) => p.id === d.id) && !todoIds.has(d.id));
+        if (fallback) picks.push(fallback);
+        else break;
+      }
+      return picks;
+    }
+
+    function pickRandom(arr) {
+      return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    // ========== 渲染 ==========
+    function renderMenu() {
+      const el = document.getElementById('menuList');
+      el.innerHTML = MENU.map(
+        (d) => `
+        <div class="menu-item flex items-center gap-3 p-3 rounded-2xl bg-warm/50 border border-caramel/10 transition-all duration-200">
+          <span class="text-2xl w-10 text-center">${d.emoji}</span>
+          <div class="flex-1 min-w-0">
+            <p class="font-medium text-cocoa truncate">${d.name}</p>
+            <p class="text-xs text-caramel/60">${d.category} · ${d.type === 'meat' ? '荤' : '素'}</p>
+          </div>
+          <button
+            onclick="orderDish('${d.id}')"
+            class="shrink-0 px-4 py-2 rounded-full bg-caramel hover:bg-cocoa text-cream text-sm font-display transition shadow-sm"
+          >点菜</button>
+        </div>`
+      ).join('');
+    }
+
+    function renderTodo() {
+      const list = document.getElementById('todoList');
+      const empty = document.getElementById('todoEmpty');
+      if (state.todo.length === 0) {
+        list.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+      list.innerHTML = state.todo
+        .map((t) => {
+          const d = getDish(t.dishId);
+          if (!d) return '';
+          const time = new Date(t.orderedAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+          const customTag = d.isCustom ? '<span class="text-xs px-1.5 py-0.5 rounded bg-peach/50 text-caramel ml-1">自定义</span>' : '';
+          return `
+          <div class="p-3 rounded-2xl bg-honey/20 border border-honey/30 fade-in">
+            <div class="flex items-start gap-3">
+              <span class="text-xl shrink-0">${d.emoji}</span>
+              <div class="flex-1 min-w-0">
+                <p class="font-medium text-cocoa">${escapeHtml(d.name)}${customTag}</p>
+                <p class="text-xs text-caramel/60">点于 ${time}</p>
+                ${dishNotesBlock(d)}
+              </div>
+              <button
+                onclick="completeDish('${t.entryId}')"
+                class="shrink-0 px-3 py-1.5 rounded-full bg-sage hover:bg-sage/80 text-cocoa text-sm transition"
+              >已完成</button>
+            </div>
+          </div>`;
+        })
+        .join('');
+    }
+
+    function renderFavorites() {
+      const list = document.getElementById('favoritesList');
+      const empty = document.getElementById('favoritesEmpty');
+      const entries = Object.entries(state.orderCounts)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 8);
+
+      if (entries.length === 0) {
+        list.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+      const max = entries[0][1];
+      list.innerHTML = entries
+        .map(([id, count], i) => {
+          const d = resolveFavoriteEntry(id) || getDish(id);
+          if (!d) return '';
+          const pct = Math.round((count / max) * 100);
+          const medals = ['🥇', '🥈', '🥉'];
+          const medal = i < 3 ? medals[i] : '♡';
+          return `
+          <div class="flex items-center gap-3">
+            <span class="w-6 text-center">${medal}</span>
+            <span class="text-lg">${d.emoji}</span>
+            <div class="flex-1">
+              <div class="flex justify-between text-sm mb-1">
+                <span class="text-cocoa">${escapeHtml(d.name)}</span>
+                <span class="text-caramel">${count} 次</span>
+              </div>
+              <div class="h-2 rounded-full bg-warm overflow-hidden">
+                <div class="h-full rounded-full bg-gradient-to-r from-rose to-peach transition-all" style="width:${pct}%"></div>
+              </div>
+            </div>
+          </div>`;
+        })
+        .join('');
+    }
+
+    function renderHistory() {
+      const list = document.getElementById('historyList');
+      const empty = document.getElementById('historyEmpty');
+      if (state.history.length === 0) {
+        list.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+      list.innerHTML = state.history
+        .slice(0, 50)
+        .map((h) => {
+          const d = getDish(h.dishId);
+          if (!d) return '';
+          const dt = new Date(h.completedAt);
+          const dateStr = dt.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' });
+          const timeStr = dt.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+          const noteHint = d.notes ? `<span class="text-caramel/50 text-xs block truncate">${escapeHtml(d.notes)}</span>` : '';
+          return `
+          <div class="py-2 border-b border-caramel/10 last:border-0 text-sm">
+            <div class="flex items-center gap-2">
+              <span>${d.emoji}</span>
+              <span class="text-cocoa flex-1">${escapeHtml(d.name)}</span>
+              <span class="text-caramel/60 text-xs shrink-0">${dateStr} ${timeStr}</span>
+            </div>
+            ${noteHint}
+          </div>`;
+        })
+        .join('');
+    }
+
+    function renderAI() {
+      document.getElementById('healthAdvice').innerHTML =
+        `<span class="text-lg">🍵</span> ${getHealthAdvice()}`;
+
+      const recs = getAIRecommendations();
+      document.getElementById('aiRecommend').innerHTML = recs
+        .map(
+          (d) => `
+        <div class="flex items-center gap-3 p-4 rounded-2xl bg-gradient-to-br from-peach/30 to-warm border border-peach/40">
+          <span class="text-3xl">${d.emoji}</span>
+          <div class="flex-1">
+            <p class="font-medium text-cocoa">${d.name}</p>
+            <p class="text-xs text-caramel/70">${d.category}</p>
+          </div>
+          <button
+            onclick="orderDish('${d.id}')"
+            class="text-sm px-3 py-1 rounded-full bg-rose/50 hover:bg-rose text-cocoa transition"
+          >就点它</button>
+        </div>`
+        )
+        .join('');
+    }
+
+    function renderAll() {
+      renderMenu();
+      renderTodo();
+      renderFavorites();
+      renderHistory();
+      renderAI();
+    }
+
+    document.getElementById('todayBadge').textContent = getTodayStr();
+
+    document.getElementById('clearHistoryBtn').addEventListener('click', () => {
+      if (!confirm('确定清空所有历史记录和最爱统计吗？待做清单会保留。')) return;
+      state.history = [];
+      state.orderCounts = {};
+      saveStateLocal(state);
+      renderAll();
+      saveState(state);
+      showToast('历史已清空');
+    });
+
+    document.getElementById('customOrderForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('customName').value;
+      const notes = document.getElementById('customNotes').value;
+      orderCustomDish(name, notes, pendingCustomImage);
+    });
+
+    document.getElementById('customImage').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      if (!file.type.startsWith('image/')) {
+        showToast('请选择图片文件');
+        e.target.value = '';
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        showToast('图片较大，将自动压缩');
+      }
+      try {
+        let dataUrl = await readImageFile(file);
+        dataUrl = await compressImageIfNeeded(dataUrl);
+        pendingCustomImage = dataUrl;
+        document.getElementById('customImagePreviewImg').src = dataUrl;
+        document.getElementById('customImagePreview').classList.remove('hidden');
+        document.getElementById('clearCustomImage').classList.remove('hidden');
+      } catch (_) {
+        showToast('图片读取失败，换一张试试');
+      }
+    });
+
+    document.getElementById('clearCustomImage').addEventListener('click', () => {
+      pendingCustomImage = null;
+      document.getElementById('customImage').value = '';
+      document.getElementById('customImagePreview').classList.add('hidden');
+      document.getElementById('clearCustomImage').classList.add('hidden');
+    });
+
+    document.getElementById('closeImageModal').addEventListener('click', closeImageModal);
+    document.getElementById('imageModal').addEventListener('click', (e) => {
+      if (e.target.id === 'imageModal') closeImageModal();
+    });
+
+    // 暴露给 onclick
+    window.orderDish = orderDish;
+    window.completeDish = completeDish;
+    window.openImageModal = openImageModal;
+
+    initApp();
+  </script>
+</body>
+</html>

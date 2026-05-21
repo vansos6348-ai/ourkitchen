@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    { "source": "/api/state", "destination": "/api/state" }
+  ],
+  "env": {
+    "KITCHEN_ROOM_ID": "our-kitchen-shared"
+  }
+}
